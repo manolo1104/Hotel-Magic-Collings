@@ -98,6 +98,11 @@ export const bookings = pgTable("bookings", {
   beds24SyncedAt: timestamp("beds24_synced_at"),
   beds24Error: text("beds24_error"), // último error, para verlo en el panel
 
+  // ── Recepción (/admin/recepcion) ───────────────────────────
+  // Cuándo ENTRÓ y cuándo SALIÓ de verdad el huésped (no las fechas reservadas).
+  checkinEn: timestamp("checkin_en"),
+  checkoutEn: timestamp("checkout_en"),
+
   // Origen de la reserva: web | whatsapp | manual | booking | expedia
   origen: text("origen").notNull().default("web"),
   notas: text("notas").notNull().default(""), // notas internas del hotel
@@ -337,6 +342,27 @@ export const fotosSubidas = pgTable("fotos_subidas", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// Limpiezas de cada cuarto (/admin/limpieza): las pendientes y la bitácora de
+// las ya hechas viven en la misma tabla. Una pendiente nace sola al hacer
+// check-out (`motivo` = "salida") o la agenda el hotel ("programada").
+export const limpiezas = pgTable("limpiezas", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  roomId: uuid("room_id")
+    .notNull()
+    .references(() => rooms.id),
+  bookingId: uuid("booking_id").references(() => bookings.id), // la salida que la originó
+  motivo: text("motivo").notNull().default("programada"), // salida | programada
+  fecha: date("fecha", { mode: "string" }).notNull(), // para qué día es
+  estado: text("estado").notNull().default("pendiente"), // pendiente | hecha
+  // Qué se hizo, con las claves de lib/operacion/limpieza-def.ts
+  tareas: text("tareas").array().notNull().default([]),
+  personal: text("personal").notNull().default(""), // quién la hizo
+  notas: text("notas").notNull().default(""),
+  hechaEn: timestamp("hecha_en"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type Limpieza = typeof limpiezas.$inferSelect;
 export type RoomType = typeof roomTypes.$inferSelect;
 export type Room = typeof rooms.$inferSelect;
 export type Booking = typeof bookings.$inferSelect;

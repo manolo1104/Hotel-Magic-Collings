@@ -24,6 +24,7 @@ import {
   bookings,
   cleaningLog,
   fotosSubidas,
+  limpiezas,
   otaChannels,
   quotes,
   rooms,
@@ -376,19 +377,22 @@ export async function eliminarHabitacion(id: string): Promise<Resultado> {
       };
   }
 
-  const cuenta = async (tabla: typeof bookings | typeof otaChannels | typeof cleaningLog) =>
+  const cuenta = async (
+    tabla: typeof bookings | typeof otaChannels | typeof cleaningLog | typeof limpiezas,
+  ) =>
     idsCuartos.length === 0
       ? 0
       : (await db.select({ id: tabla.id }).from(tabla).where(inArray(tabla.roomId, idsCuartos)).limit(1))
           .length;
-  const [conReservas, conCanales, conLimpieza, conCotizaciones] = await Promise.all([
+  const [conReservas, conCanales, conLimpieza, conBitacora, conCotizaciones] = await Promise.all([
     cuenta(bookings),
     cuenta(otaChannels),
     cuenta(cleaningLog),
+    cuenta(limpiezas),
     db.select({ id: quotes.id }).from(quotes).where(eq(quotes.roomTypeId, id)).limit(1),
   ]);
   const conHistorial =
-    conReservas + conCanales + conLimpieza + conCotizaciones.length > 0;
+    conReservas + conCanales + conLimpieza + conBitacora + conCotizaciones.length > 0;
 
   await db.transaction(async (tx) => {
     // Los bloqueos y las temporadas de una habitación que ya no existe sobran.

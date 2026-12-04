@@ -8,6 +8,8 @@ import {
   BedDouble,
   BookOpen,
   Calendar,
+  ConciergeBell,
+  SprayCan,
   CalendarRange,
   FileText,
   Images,
@@ -25,6 +27,9 @@ const NAV = [
   { href: "/admin/insights", label: "Inicio", icon: LayoutDashboard, ready: true },
   { href: "/admin", label: "Reservas", icon: BookOpen, ready: true },
   { href: "/admin/calendario", label: "Calendario", icon: Calendar, ready: true },
+  // Check-in y check-out del día, y la limpieza que deja cada salida.
+  { href: "/admin/recepcion", label: "Recepción", icon: ConciergeBell, ready: true },
+  { href: "/admin/limpieza", label: "Limpieza", icon: SprayCan, ready: true },
   { href: "/admin/cotizaciones", label: "Cotizaciones", icon: FileText, ready: true },
   // Bot de WhatsApp (lib/bot): pagos por confirmar, apartados y pláticas.
   { href: "/admin/whatsapp", label: "WhatsApp", icon: MessageCircle, ready: true },

@@ -202,6 +202,20 @@ const DDL = [
     enviado_en timestamp,
     created_at timestamp NOT NULL DEFAULT now()
   )`,
+  // Limpiezas pendientes y bitácora (ver `limpiezas` en schema.ts)
+  `CREATE TABLE IF NOT EXISTS limpiezas (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    room_id uuid NOT NULL REFERENCES rooms(id),
+    booking_id uuid REFERENCES bookings(id),
+    motivo text NOT NULL DEFAULT 'programada',
+    fecha date NOT NULL,
+    estado text NOT NULL DEFAULT 'pendiente',
+    tareas text[] NOT NULL DEFAULT '{}',
+    personal text NOT NULL DEFAULT '',
+    notas text NOT NULL DEFAULT '',
+    hecha_en timestamp,
+    created_at timestamp NOT NULL DEFAULT now()
+  )`,
   // Fotos de habitación subidas desde el panel (ver `fotosSubidas` en schema.ts)
   `CREATE TABLE IF NOT EXISTS fotos_subidas (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -251,6 +265,9 @@ const MIGRATIONS = [
   `ALTER TABLE guest_notes ADD COLUMN IF NOT EXISTS oculto_desde timestamp`,
   // Camas de cada tipo (lib/camas.ts). Se llenan en `llenarCamas`.
   `ALTER TABLE room_types ADD COLUMN IF NOT EXISTS camas text[] NOT NULL DEFAULT '{}'`,
+  // Recepción: cuándo entró y salió de verdad el huésped.
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS checkin_en timestamp`,
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS checkout_en timestamp`,
   // «Eliminar habitación» desde el panel (lib/booking/habitaciones.ts).
   `ALTER TABLE room_types ADD COLUMN IF NOT EXISTS retirada boolean NOT NULL DEFAULT false`,
 ];
