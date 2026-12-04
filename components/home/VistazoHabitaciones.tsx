@@ -24,7 +24,9 @@ export async function VistazoHabitaciones() {
           </p>
         </Reveal>
 
-        <Stagger className="mt-10 grid gap-6 md:grid-cols-2">
+        <Stagger
+          className={`mt-10 grid gap-6 md:grid-cols-2 ${tipos.length > 4 ? "xl:grid-cols-3" : ""}`}
+        >
           {tipos.map((t) => (
             <StaggerItem key={t.id} className="h-full">
               <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] hover-hover:-translate-y-1.5 hover-hover:shadow-xl hover-hover:shadow-brand/5">
@@ -33,7 +35,11 @@ export async function VistazoHabitaciones() {
                     src={t.fotos[0]}
                     alt={`${t.nombre}, Hotel Magic Collinn`}
                     fill
-                    sizes="(max-width: 768px) 100vw, 50vw"
+                    sizes={
+                      tipos.length > 4
+                        ? "(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                        : "(max-width: 768px) 100vw, 50vw"
+                    }
                     className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-105"
                   />
                 </div>

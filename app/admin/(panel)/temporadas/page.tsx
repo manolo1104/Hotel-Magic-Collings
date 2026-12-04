@@ -20,7 +20,8 @@ export default async function TemporadasPage() {
   // que cobra el motor: así la vista previa del panel no necesita importar el
   // motor (ni la base) dentro del navegador.
   const tiposEjemplo = tipos
-    .filter((t) => !HIDDEN_SLUGS.has(t.slug))
+    .filter((t) => !t.retirada && !HIDDEN_SLUGS.has(t.slug))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
     .map((t) => ({
       id: t.id,
       nombre: t.nombre,

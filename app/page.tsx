@@ -13,6 +13,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { homeGraphJsonLd } from "@/lib/seo";
 import { faqsConPrecios } from "@/lib/site";
 import { getRoomTypes } from "@/lib/booking/engine";
+import { getFotosSitio } from "@/lib/sitio/fotos";
 
 // ISR: se prerenderiza y revalida cada 10 min. Las tarifas/tipos de habitación
 // cambian rara vez, así que no hace falta render por request (mejor TTFB/LCP).
@@ -22,9 +23,12 @@ export default async function Home() {
   // La pregunta «¿Cuánto cuesta…?» se contesta con los precios que Gersay
   // guarda en el panel; el texto visible y el FAQPage usan la misma lista.
   const preguntas = faqsConPrecios(await getRoomTypes());
+  // Las fotos del hotel para Google: la portada y las primeras del mosaico.
+  const fotos = await getFotosSitio();
+  const imagenes = [...new Set([...fotos.portada, ...fotos.mosaico.slice(0, 3)])];
   return (
     <>
-      <JsonLd data={homeGraphJsonLd(preguntas)} />
+      <JsonLd data={homeGraphJsonLd(preguntas, imagenes)} />
       {/* Orden CRO: deseo (habitaciones) → argumento (directo vs OTA) →
           prueba social (reseñas) → contexto → objeciones → cierre */}
       <Hero />

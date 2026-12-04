@@ -1,12 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
-import Image from "next/image";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Plus, Star, Trash2 } from "lucide-react";
+import { Check, Loader2, Plus, Split, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BotonIcono, EditorFotos } from "@/components/admin/EditorFotos";
 import {
   agruparCamas,
   camasCorto,
@@ -18,9 +18,13 @@ import {
 
 /** Una habitación tal como la edita el panel. */
 export interface HabitacionPanel {
-  id: string;
+  /** null = habitación nueva, todavía sin guardar. */
+  id: string | null;
   nombre: string;
   descripcion: string;
+  amenidades: string[];
+  /** Cuántos cuartos iguales se venden con esta ficha (1 = independiente). */
+  cuartos: number;
   fotos: string[];
   camas: string[]; // una entrada por cama: ["king", "litera", "litera"]
   precios: number[]; // posición 0 = 1 persona
@@ -33,10 +37,6 @@ const MAX_PERSONAS = 10;
 const MAX_POR_TIPO = 6;
 const DESCRIPCION_MAX = 600;
 const TIPOS = Object.keys(TIPOS_CAMA) as TipoCama[];
-// Lado mayor de la foto que se sube. Es el ancho más grande que sirve el sitio
-// (deviceSizes en next.config): más grande no se ve mejor, solo pesa más.
-const LADO_MAX = 1920;
-
 function mxn(n: number): string {
   return `$${Math.round(n).toLocaleString("es-MX")}`;
 }
@@ -51,55 +51,75 @@ function aNumero(texto: string): number {
   return Number(texto.replace(/[^\d]/g, "")) || 0;
 }
 
-/**
- * Reduce la foto en el navegador antes de subirla: una del celular pesa 3–8 MB
- * y Vercel corta las peticiones de más de 4.5 MB. Sale en JPEG de ~300 KB.
- */
-async function reducirFoto(file: File): Promise<Blob> {
-  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
-  if (!bmp) throw new Error(`No pude abrir «${file.name}». Prueba con una foto JPG o PNG.`);
-  const escala = Math.min(1, LADO_MAX / Math.max(bmp.width, bmp.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bmp.width * escala);
-  canvas.height = Math.round(bmp.height * escala);
-  canvas.getContext("2d")?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  bmp.close();
-  return new Promise((resolve, reject) =>
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error(`No pude preparar «${file.name}».`))),
-      "image/jpeg",
-      0.82,
-    ),
-  );
-}
+/** Con qué arranca una habitación nueva: lo que incluyen todas las del hotel. */
+const AMENIDADES_BASE = [
+  "Aire acondicionado",
+  "WiFi satelital de alta velocidad",
+  "TV con IPTV (300+ canales y 10,000 títulos)",
+  "Agua caliente",
+  "Baño privado",
+  "Estacionamiento",
+];
+
+const NUEVA: HabitacionPanel = {
+  id: null,
+  nombre: "",
+  descripcion: "",
+  amenidades: AMENIDADES_BASE,
+  cuartos: 1,
+  fotos: [],
+  camas: ["king"],
+  precios: [0, 0],
+};
 
 export function HabitacionesClient({ habitaciones }: { habitaciones: HabitacionPanel[] }) {
-  if (habitaciones.length === 0)
-    return <p className="k-empty">No hay habitaciones a la venta en este momento.</p>;
+  const [agregando, setAgregando] = useState(false);
   return (
     <div className="grid gap-6">
+      {habitaciones.length === 0 && !agregando && (
+        <p className="k-empty">No hay habitaciones a la venta en este momento.</p>
+      )}
       {habitaciones.map((h) => (
         <TarjetaHabitacion key={h.id} h={h} />
       ))}
+      {agregando ? (
+        <TarjetaHabitacion h={NUEVA} onCerrar={() => setAgregando(false)} />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setAgregando(true)}
+          className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-border py-6 text-sm font-medium text-muted-foreground transition-colors hover:border-brand hover:text-foreground"
+        >
+          <Plus className="size-4" /> Agregar una habitación
+        </button>
+      )}
     </div>
   );
 }
 
-function TarjetaHabitacion({ h }: { h: HabitacionPanel }) {
+function TarjetaHabitacion({ h, onCerrar }: { h: HabitacionPanel; onCerrar?: () => void }) {
   const router = useRouter();
-  const [precios, setPrecios] = useState(h.precios.map(String));
+  const nueva = h.id === null;
+  const uid = h.id ?? "nueva";
+  const [nombre, setNombre] = useState(h.nombre);
+  const [amenidades, setAmenidades] = useState(h.amenidades.join("\n"));
+  const [confirmando, setConfirmando] = useState<"eliminar" | "separar" | null>(null);
+  const [precios, setPrecios] = useState(h.precios.map((p) => (p > 0 ? String(p) : "")));
   const [fotos, setFotos] = useState(h.fotos);
   const [camas, setCamas] = useState<GrupoCamas[]>(() => agruparCamas(h.camas));
   const [descripcion, setDescripcion] = useState(h.descripcion);
-  const [subiendo, setSubiendo] = useState(0);
+  const [subiendo, setSubiendo] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [guardado, setGuardado] = useState(false);
-  const archivoRef = useRef<HTMLInputElement>(null);
 
   const numeros = precios.map(aNumero);
   const listaCamas = desagruparCamas(camas);
+  const listaAmenidades = amenidades.split("\n").map(limpiar).filter(Boolean);
   const hayCambios =
+    nueva ||
+    limpiar(nombre) !== h.nombre ||
+    JSON.stringify(listaAmenidades) !== JSON.stringify(h.amenidades) ||
     JSON.stringify(numeros) !== JSON.stringify(h.precios) ||
     JSON.stringify(fotos) !== JSON.stringify(h.fotos) ||
     JSON.stringify(listaCamas) !== JSON.stringify(h.camas) ||
@@ -111,6 +131,7 @@ function TarjetaHabitacion({ h }: { h: HabitacionPanel }) {
   function tocar() {
     setError(null);
     setGuardado(false);
+    setConfirmando(null);
   }
 
   function cambiarPersonas(n: number) {
@@ -143,49 +164,10 @@ function TarjetaHabitacion({ h }: { h: HabitacionPanel }) {
     setCamas((c) => c.filter((_, j) => j !== i));
   }
 
-  function mover(i: number, a: number) {
-    tocar();
-    setFotos((f) => {
-      const copia = [...f];
-      const [foto] = copia.splice(i, 1);
-      copia.splice(a, 0, foto);
-      return copia;
-    });
-  }
-
-  function quitar(i: number) {
-    tocar();
-    setFotos((f) => f.filter((_, j) => j !== i));
-  }
-
-  async function subir(lista: FileList | null) {
-    if (!lista || lista.length === 0) return;
-    tocar();
-    const libres = MAX_FOTOS - fotos.length;
-    const archivos = Array.from(lista).slice(0, libres);
-    if (archivos.length < lista.length)
-      setError(`Caben ${MAX_FOTOS} fotos por habitación: se subieron solo ${archivos.length}.`);
-    // Una por una: subirlas todas a la vez satura la conexión del hotel.
-    for (const archivo of archivos) {
-      setSubiendo((n) => n + 1);
-      try {
-        const cuerpo = new FormData();
-        cuerpo.append("foto", await reducirFoto(archivo), "foto.jpg");
-        const res = await fetch("/api/admin/fotos", { method: "POST", body: cuerpo });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) throw new Error(data.error ?? "No se pudo subir la foto.");
-        setFotos((f) => [...f, data.url]);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "No se pudo subir la foto.");
-      } finally {
-        setSubiendo((n) => n - 1);
-      }
-    }
-    if (archivoRef.current) archivoRef.current.value = "";
-  }
-
   function deshacer() {
     tocar();
+    setNombre(h.nombre);
+    setAmenidades(h.amenidades.join("\n"));
     setPrecios(h.precios.map(String));
     setFotos(h.fotos);
     setCamas(agruparCamas(h.camas));
@@ -195,10 +177,17 @@ function TarjetaHabitacion({ h }: { h: HabitacionPanel }) {
   async function guardar() {
     tocar();
     setGuardando(true);
-    const res = await fetch(`/api/admin/habitaciones/${h.id}`, {
-      method: "PATCH",
+    const res = await fetch(nueva ? "/api/admin/habitaciones" : `/api/admin/habitaciones/${h.id}`, {
+      method: nueva ? "POST" : "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ precios: numeros, fotos, camas: listaCamas, descripcion }),
+      body: JSON.stringify({
+        nombre,
+        precios: numeros,
+        fotos,
+        camas: listaCamas,
+        descripcion,
+        amenidades: listaAmenidades,
+      }),
     });
     const data = await res.json().catch(() => ({}));
     setGuardando(false);
@@ -206,19 +195,86 @@ function TarjetaHabitacion({ h }: { h: HabitacionPanel }) {
       setError(data.error ?? "No se pudo guardar.");
       return;
     }
-    setGuardado(true);
+    router.refresh();
+    if (nueva) onCerrar?.();
+    else setGuardado(true);
+  }
+
+  /** Eliminar o separar: las dos piden confirmación en la misma tarjeta. */
+  async function ejecutar(accion: "eliminar" | "separar") {
+    setError(null);
+    setGuardando(true);
+    const res = await fetch(
+      accion === "eliminar"
+        ? `/api/admin/habitaciones/${h.id}`
+        : `/api/admin/habitaciones/${h.id}/separar`,
+      { method: accion === "eliminar" ? "DELETE" : "POST" },
+    );
+    const data = await res.json().catch(() => ({}));
+    setGuardando(false);
+    setConfirmando(null);
+    if (!res.ok || !data.ok) {
+      setError(data.error ?? "No se pudo hacer el cambio.");
+      return;
+    }
     router.refresh();
   }
 
   return (
     <article className="k-card p-4 sm:p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="k-section-title text-[1.05rem]">{h.nombre}</h2>
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div className="grid min-w-0 flex-1 gap-1.5 sm:max-w-md">
+          <Label htmlFor={`nombre-${uid}`}>
+            {nueva ? "Nombre de la habitación nueva" : "Nombre de la habitación"}
+          </Label>
+          <Input
+            id={`nombre-${uid}`}
+            value={nombre}
+            maxLength={60}
+            placeholder="Ej. Habitación Jardín"
+            onChange={(e) => {
+              tocar();
+              setNombre(e.target.value);
+            }}
+            className="font-medium"
+          />
+        </div>
         <p className="text-sm text-muted-foreground">
           {Number.isFinite(desde) ? `Desde ${mxn(desde)} · ` : ""}hasta {precios.length}{" "}
           {precios.length === 1 ? "persona" : "personas"}
         </p>
       </div>
+
+      {h.cuartos > 1 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-sm">
+          <p className="min-w-0 flex-1">
+            Esta ficha vende <strong>{h.cuartos} cuartos iguales</strong>: comparten nombre,
+            fotos y precios. Sepáralos para que cada cuarto tenga los suyos.
+          </p>
+          {confirmando === "separar" ? (
+            <span className="flex items-center gap-2">
+              <Button type="button" size="sm" onClick={() => ejecutar("separar")} disabled={guardando}>
+                Sí, separar en {h.cuartos}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmando(null)}>
+                No
+              </Button>
+            </span>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="gap-1.5"
+              disabled={hayCambios || guardando}
+              title={hayCambios ? "Guarda o deshaz tus cambios primero" : undefined}
+              onClick={() => setConfirmando("separar")}
+            >
+              <Split className="size-4" /> Separar en {h.cuartos} habitaciones
+            </Button>
+          )}
+        </div>
+      )}
 
       <div className="mt-4 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         {/* ── Fotos ──────────────────────────────────────────── */}
@@ -227,84 +283,17 @@ function TarjetaHabitacion({ h }: { h: HabitacionPanel }) {
           <p className="mt-0.5 text-sm text-muted-foreground">
             La primera es la portada en el sitio. Ordénalas con las flechas.
           </p>
-          <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {fotos.map((src, i) => (
-              <li key={src} className="overflow-hidden rounded-lg border border-border bg-card">
-                <div className="relative aspect-[4/3] bg-muted">
-                  <Image
-                    src={src}
-                    alt={`${h.nombre}, foto ${i + 1}`}
-                    fill
-                    sizes="(max-width: 640px) 50vw, 240px"
-                    className="object-cover"
-                  />
-                  {i === 0 && (
-                    <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-medium text-white">
-                      Portada
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center justify-between px-1 py-0.5">
-                  <div className="flex">
-                    <BotonIcono
-                      etiqueta="Mover a la izquierda"
-                      disabled={i === 0}
-                      onClick={() => mover(i, i - 1)}
-                    >
-                      <ArrowLeft className="size-4" />
-                    </BotonIcono>
-                    <BotonIcono
-                      etiqueta="Mover a la derecha"
-                      disabled={i === fotos.length - 1}
-                      onClick={() => mover(i, i + 1)}
-                    >
-                      <ArrowRight className="size-4" />
-                    </BotonIcono>
-                    <BotonIcono
-                      etiqueta="Poner de portada"
-                      disabled={i === 0}
-                      onClick={() => mover(i, 0)}
-                    >
-                      <Star className="size-4" />
-                    </BotonIcono>
-                  </div>
-                  <BotonIcono
-                    etiqueta="Quitar foto"
-                    disabled={fotos.length === 1}
-                    onClick={() => quitar(i)}
-                    peligro
-                  >
-                    <Trash2 className="size-4" />
-                  </BotonIcono>
-                </div>
-              </li>
-            ))}
-            {subiendo > 0 && (
-              <li className="flex aspect-[4/3] flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-sm text-muted-foreground">
-                <Loader2 className="size-5 animate-spin" />
-                Subiendo {subiendo > 1 ? `${subiendo} fotos` : "foto"}…
-              </li>
-            )}
-            {fotos.length + subiendo < MAX_FOTOS && (
-              <li>
-                <button
-                  type="button"
-                  onClick={() => archivoRef.current?.click()}
-                  className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-sm text-muted-foreground transition-colors hover:border-brand hover:text-foreground"
-                >
-                  <ImagePlus className="size-5" />
-                  Agregar fotos
-                </button>
-              </li>
-            )}
-          </ul>
-          <input
-            ref={archivoRef}
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-            onChange={(e) => subir(e.target.files)}
+          <EditorFotos
+            fotos={fotos}
+            onChange={(cambio) => {
+              setGuardado(false);
+              setFotos(cambio);
+            }}
+            max={MAX_FOTOS}
+            nombre={nombre || "Habitación"}
+            conPortada
+            onError={setError}
+            onSubiendo={setSubiendo}
           />
         </section>
 
@@ -313,9 +302,9 @@ function TarjetaHabitacion({ h }: { h: HabitacionPanel }) {
           <section>
             <h3 className="text-sm font-medium">Precio por noche</h3>
             <div className="mt-3 grid gap-1.5">
-              <Label htmlFor={`personas-${h.id}`}>Máximo de personas</Label>
+              <Label htmlFor={`personas-${uid}`}>Máximo de personas</Label>
               <select
-                id={`personas-${h.id}`}
+                id={`personas-${uid}`}
                 value={precios.length}
                 onChange={(e) => cambiarPersonas(Number(e.target.value))}
                 className="h-9 rounded-lg border border-input bg-transparent px-3 text-sm"
@@ -331,7 +320,7 @@ function TarjetaHabitacion({ h }: { h: HabitacionPanel }) {
             <div className="mt-3 grid gap-2">
               {precios.map((p, i) => (
                 <div key={i} className="flex items-center gap-3">
-                  <Label htmlFor={`precio-${h.id}-${i}`} className="w-24 shrink-0 font-normal">
+                  <Label htmlFor={`precio-${uid}-${i}`} className="w-24 shrink-0 font-normal">
                     {i === 0 ? "1 persona" : `${i + 1} personas`}
                   </Label>
                   <div className="relative flex-1">
@@ -339,7 +328,7 @@ function TarjetaHabitacion({ h }: { h: HabitacionPanel }) {
                       $
                     </span>
                     <Input
-                      id={`precio-${h.id}-${i}`}
+                      id={`precio-${uid}-${i}`}
                       inputMode="numeric"
                       value={p}
                       onChange={(e) => cambiarPrecio(i, e.target.value)}
@@ -423,9 +412,9 @@ function TarjetaHabitacion({ h }: { h: HabitacionPanel }) {
 
       {/* ── Descripción ──────────────────────────────────────── */}
       <section className="mt-6 grid gap-1.5">
-        <Label htmlFor={`descripcion-${h.id}`}>Descripción</Label>
+        <Label htmlFor={`descripcion-${uid}`}>Descripción</Label>
         <textarea
-          id={`descripcion-${h.id}`}
+          id={`descripcion-${uid}`}
           rows={3}
           maxLength={DESCRIPCION_MAX}
           value={descripcion}
@@ -440,57 +429,84 @@ function TarjetaHabitacion({ h }: { h: HabitacionPanel }) {
         </p>
       </section>
 
+      {/* ── Qué incluye ──────────────────────────────────────── */}
+      <section className="mt-5 grid gap-1.5">
+        <Label htmlFor={`amenidades-${uid}`}>Qué incluye</Label>
+        <textarea
+          id={`amenidades-${uid}`}
+          rows={Math.min(8, Math.max(4, listaAmenidades.length + 1))}
+          value={amenidades}
+          onChange={(e) => {
+            tocar();
+            setAmenidades(e.target.value);
+          }}
+          className="rounded-lg border border-input bg-transparent px-3 py-2 text-sm leading-relaxed"
+        />
+        <p className="text-xs text-muted-foreground">
+          Un renglón por cada cosa (aire acondicionado, WiFi…). En el inicio salen las
+          tres primeras.
+        </p>
+      </section>
+
       <div className="mt-5 flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
-        {error && <p className="mr-auto text-sm text-destructive">{error}</p>}
+        {!nueva &&
+          (confirmando === "eliminar" ? (
+            <span className="mr-auto flex flex-wrap items-center gap-2 text-sm">
+              ¿Eliminar «{h.nombre}» del sitio?
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                onClick={() => ejecutar("eliminar")}
+                disabled={guardando}
+              >
+                Sí, eliminar
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmando(null)}>
+                No
+              </Button>
+            </span>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              className="mr-auto gap-1.5 text-muted-foreground hover:text-destructive"
+              onClick={() => {
+                setError(null);
+                setConfirmando("eliminar");
+              }}
+              disabled={guardando}
+            >
+              <Trash2 className="size-4" /> Eliminar habitación
+            </Button>
+          ))}
+        {error && <p className="w-full text-sm text-destructive sm:w-auto">{error}</p>}
         {guardado && !error && (
-          <p className="mr-auto flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400">
+          <p className="flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400">
             <Check className="size-4" /> Guardado. El sitio ya muestra los cambios.
           </p>
         )}
-        {hayCambios && (
-          <Button type="button" variant="ghost" onClick={deshacer} disabled={guardando}>
-            Deshacer
+        {nueva ? (
+          <Button type="button" variant="ghost" onClick={onCerrar} disabled={guardando}>
+            Cancelar
           </Button>
+        ) : (
+          hayCambios && (
+            <Button type="button" variant="ghost" onClick={deshacer} disabled={guardando}>
+              Deshacer
+            </Button>
+          )
         )}
         <Button
           type="button"
           onClick={guardar}
-          disabled={!hayCambios || guardando || subiendo > 0}
+          disabled={!hayCambios || guardando || subiendo}
           className="gap-2"
         >
           {guardando && <Loader2 className="size-4 animate-spin" />}
-          Guardar cambios
+          {nueva ? "Agregar habitación" : "Guardar cambios"}
         </Button>
       </div>
     </article>
-  );
-}
-
-function BotonIcono({
-  etiqueta,
-  disabled,
-  onClick,
-  peligro = false,
-  children,
-}: {
-  etiqueta: string;
-  disabled: boolean;
-  onClick: () => void;
-  peligro?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={etiqueta}
-      title={etiqueta}
-      disabled={disabled}
-      onClick={onClick}
-      className={`rounded-md p-1.5 text-muted-foreground transition-colors disabled:opacity-30 ${
-        peligro ? "hover:text-destructive" : "hover:text-foreground"
-      }`}
-    >
-      {children}
-    </button>
   );
 }

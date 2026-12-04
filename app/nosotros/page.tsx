@@ -9,6 +9,8 @@ import { breadcrumbJsonLd, hotelJsonLd } from "@/lib/seo";
 import { Reveal } from "@/components/motion/Reveal";
 import { WordsReveal } from "@/components/motion/WordsReveal";
 import { Stagger, StaggerItem } from "@/components/motion/Stagger";
+import { getFotosSitio } from "@/lib/sitio/fotos";
+import { altDeFoto } from "@/lib/sitio/fotos-def";
 
 export const metadata: Metadata = {
   title: "Nosotros: un hotel familiar en Axtla de Terrazas",
@@ -16,9 +18,13 @@ export const metadata: Metadata = {
   alternates: { canonical: "/nosotros" },
 };
 
+// ISR: la foto la cambia Gersay en /admin/sitio (guardar revalida al instante).
+export const revalidate = 600;
+
 // Borrador honesto: solo datos confirmados (habitaciones, ubicación, trato que
 // citan las reseñas). La historia del hotel la enriquecerá el dueño.
-export default function NosotrosPage() {
+export default async function NosotrosPage() {
+  const [foto] = (await getFotosSitio()).nosotros;
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 pt-28 pb-20 sm:px-6">
       <JsonLd
@@ -48,8 +54,8 @@ export default function NosotrosPage() {
         <Reveal className="aspect-[16/11] overflow-hidden rounded-2xl">
           <div className="relative h-full w-full">
             <Photo
-              src="/imagenes/corredor-arcos.jpg"
-              alt="Corredor de arcos del Hotel Magic Collinn"
+              src={foto}
+              alt={altDeFoto(foto)}
               fill
               sizes="(max-width: 1024px) 100vw, 45vw"
               className="object-cover"

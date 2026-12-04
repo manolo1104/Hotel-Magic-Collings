@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { galeria } from "@/lib/images";
+import { getFotosSitio } from "@/lib/sitio/fotos";
+import { altDeFoto } from "@/lib/sitio/fotos-def";
 import { Photo } from "@/components/Photo";
 import { Reveal } from "@/components/motion/Reveal";
 import { ClipReveal } from "@/components/motion/ClipReveal";
@@ -9,27 +10,24 @@ import { Gallery, GalleryTile } from "@/components/gallery/Lightbox";
 type From = "bottom" | "left" | "right" | "top";
 
 // 8 imágenes con ritmo: 4 anchas (col-span-2) intercaladas → la cuadrícula
-// de 4 columnas cierra en 3 filas exactas (2+2+4+4 = 12 spans).
-// El texto alternativo describe la foto REAL de cada posición: si se reordena
-// `galeria` en lib/images.ts hay que reordenarlo aquí también.
-const tiles: { src: string; alt: string; wide: boolean; from: From }[] = [
-  { src: galeria[0], alt: "Corredor de arcos amarillos con plantas y vista al jardín del Hotel Magic Collinn", wide: true, from: "left" },
-  { src: galeria[1], alt: "Habitación Master Queen con dos camas Queen Size", wide: false, from: "bottom" },
-  { src: galeria[2], alt: "Habitación Junior King con salita, pantalla y salida al balcón", wide: false, from: "bottom" },
-  { src: galeria[3], alt: "Pórtico del hotel lleno de plantas", wide: false, from: "bottom" },
-  { src: galeria[4], alt: "Fachada del Hotel Magic Collinn en la esquina de Francisco I. Madero, Axtla de Terrazas", wide: true, from: "right" },
-  { src: galeria[5], alt: "Habitación Matrimonial con cama matrimonial y tocador", wide: false, from: "bottom" },
-  { src: galeria[6], alt: "Patio empedrado del hotel con setos y estacionamiento", wide: true, from: "left" },
-  { src: galeria[7], alt: "Corredor con acceso a las habitaciones y sillones de descanso", wide: true, from: "right" },
+// de 4 columnas cierra en 3 filas exactas (2+2+4+4 = 12 spans). El ritmo va por
+// POSICIÓN: las fotos las cambia Gersay en /admin/sitio (siempre son 8).
+const RITMO: { wide: boolean; from: From }[] = [
+  { wide: true, from: "left" },
+  { wide: false, from: "bottom" },
+  { wide: false, from: "bottom" },
+  { wide: false, from: "bottom" },
+  { wide: true, from: "right" },
+  { wide: false, from: "bottom" },
+  { wide: true, from: "left" },
+  { wide: true, from: "right" },
 ];
 
-// Versión grande de cada foto para el lightbox
-const photos = tiles.map((t) => ({
-  src: t.src.replace(/w=\d+/, "w=1600"),
-  alt: t.alt,
-}));
-
-export function Galeria() {
+export async function Galeria() {
+  const { mosaico } = await getFotosSitio();
+  const tiles = mosaico.map((src, i) => ({ src, alt: altDeFoto(src), ...RITMO[i % RITMO.length] }));
+  // Versión grande de cada foto para el lightbox
+  const photos = tiles.map((t) => ({ src: t.src.replace(/w=\d+/, "w=1600"), alt: t.alt }));
   return (
     <section className="mx-auto max-w-[1400px] px-4 py-20 sm:px-6 md:py-28">
       <Reveal className="max-w-2xl">

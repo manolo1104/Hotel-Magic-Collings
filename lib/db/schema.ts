@@ -38,6 +38,10 @@ export const roomTypes = pgTable("room_types", {
   // trabaja por TIPO con un número de unidades (qty), igual que nosotros, así
   // que el emparejamiento va aquí y no en cada cuarto físico. null = sin conectar.
   beds24RoomId: integer("beds24_room_id"),
+  // «Eliminar habitación» en el panel cuando ya tuvo reservas: sus filas no se
+  // pueden borrar (cuelgan de ellas reservas y dinero cobrado), así que se
+  // marca retirada y deja de salir en el sitio y en el panel.
+  retirada: boolean("retirada").notNull().default(false),
 });
 
 // 6 registros físicos (3 sencillas + 3 dobles)

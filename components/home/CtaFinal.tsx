@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { galeria } from "@/lib/images";
+import { getFotosSitio } from "@/lib/sitio/fotos";
 import { Button } from "@/components/ui/button";
 import { Parallax } from "@/components/motion/Parallax";
 import { WordsReveal } from "@/components/motion/WordsReveal";
@@ -9,13 +9,14 @@ import { MagneticButton } from "@/components/motion/MagneticButton";
 import { RatingBadge } from "@/components/RatingBadge";
 import { site } from "@/lib/site";
 
-export function CtaFinal() {
+export async function CtaFinal() {
+  const [fondo] = (await getFotosSitio()).cierre;
   return (
     <section className="relative isolate overflow-hidden">
       <Parallax className="absolute inset-x-0 -top-[15%] -z-10 h-[130%]" speed={90}>
         <div className="kenburns absolute inset-0">
           <Image
-            src={galeria[1]}
+            src={fondo}
             alt=""
             aria-hidden
             fill

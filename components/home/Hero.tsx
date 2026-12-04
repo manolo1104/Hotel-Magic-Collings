@@ -3,7 +3,8 @@ import { Check } from "lucide-react";
 import { GarzaMark } from "@/components/brand/GarzaMark";
 import { Photo } from "@/components/Photo";
 import { BookingWidget } from "@/components/booking/BookingWidget";
-import { heroImage } from "@/lib/images";
+import { getFotosSitio } from "@/lib/sitio/fotos";
+import { altDeFoto } from "@/lib/sitio/fotos-def";
 import { confianza, site } from "@/lib/site";
 import { Parallax } from "@/components/motion/Parallax";
 import { RatingBadge } from "@/components/RatingBadge";
@@ -13,7 +14,8 @@ import { RatingBadge } from "@/components/RatingBadge";
 // Lleva "hotel en Axtla" a propósito: es lo que la gente escribe en Google.
 const titulo = "Tu hotel en Axtla, a un paso de las cascadas".split(" ");
 
-export function Hero() {
+export async function Hero() {
+  const [portada] = (await getFotosSitio()).portada;
   return (
     <section
       id="reservar"
@@ -23,8 +25,8 @@ export function Hero() {
       <Parallax className="absolute inset-x-0 -top-[12%] -z-10 h-[124%]" speed={110}>
         <div className="kenburns absolute inset-0">
           <Photo
-            src={heroImage}
-            alt="Fachada y jardín del Hotel Magic Collinn, en el centro de Axtla de Terrazas"
+            src={portada}
+            alt={altDeFoto(portada)}
             fill
             priority
             sizes="100vw"

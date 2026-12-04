@@ -22,7 +22,7 @@ const postalAddress = {
 const hotelDescription = `Hotel de ${site.rooms} habitaciones en el centro de ${site.locality}, ${site.region}: limpio, tranquilo y a precio justo. Aire acondicionado, estacionamiento y reserva directa sin comisión.`;
 
 /** Entidad Hotel (LocalBusiness) — fuente de verdad del grafo. */
-export function hotelEntity(): Record<string, unknown> {
+export function hotelEntity(imagenes?: readonly string[]): Record<string, unknown> {
   return {
     "@type": "Hotel",
     "@id": HOTEL_ID,
@@ -46,7 +46,7 @@ export function hotelEntity(): Record<string, unknown> {
     checkinTime: site.checkIn,
     checkoutTime: site.checkOut,
     ...(site.petsAllowed === null ? {} : { petsAllowed: site.petsAllowed }),
-    image: [heroImage, ...galeria.slice(0, 3)],
+    image: imagenes?.length ? [...imagenes] : [heroImage, ...galeria.slice(0, 3)],
     logo: OG_IMAGE,
     amenityFeature: amenities.map((a) => ({
       "@type": "LocationFeatureSpecification",
@@ -112,10 +112,13 @@ export function faqPageNode(preguntas: readonly Pregunta[] = faqs): Record<strin
 }
 
 /** Grafo de la página de Inicio: Hotel + WebSite + FAQPage. */
-export function homeGraphJsonLd(preguntas: readonly Pregunta[] = faqs): Record<string, unknown> {
+export function homeGraphJsonLd(
+  preguntas: readonly Pregunta[] = faqs,
+  imagenes?: readonly string[],
+): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
-    "@graph": [hotelEntity(), websiteEntity(), faqPageNode(preguntas)],
+    "@graph": [hotelEntity(imagenes), websiteEntity(), faqPageNode(preguntas)],
   };
 }
 

@@ -10,6 +10,7 @@ import {
   Calendar,
   CalendarRange,
   FileText,
+  Images,
   TrendingUp,
   Users,
   ExternalLink,
@@ -29,6 +30,8 @@ const NAV = [
   { href: "/admin/whatsapp", label: "WhatsApp", icon: MessageCircle, ready: true },
   // Fotos y precio por persona de cada habitación (antes solo con db:tarifas).
   { href: "/admin/habitaciones", label: "Habitaciones", icon: BedDouble, ready: true },
+  // Fotos del hotel en el inicio, Nosotros y la Galería (lib/sitio/fotos.ts).
+  { href: "/admin/sitio", label: "Fotos del sitio", icon: Images, ready: true },
   { href: "/admin/temporadas", label: "Temporadas", icon: CalendarRange, ready: true },
   { href: "/admin/ingresos", label: "Ingresos", icon: TrendingUp, ready: true },
   { href: "/admin/clientes", label: "Clientes", icon: Users, ready: true },

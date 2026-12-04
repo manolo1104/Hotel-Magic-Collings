@@ -251,6 +251,8 @@ const MIGRATIONS = [
   `ALTER TABLE guest_notes ADD COLUMN IF NOT EXISTS oculto_desde timestamp`,
   // Camas de cada tipo (lib/camas.ts). Se llenan en `llenarCamas`.
   `ALTER TABLE room_types ADD COLUMN IF NOT EXISTS camas text[] NOT NULL DEFAULT '{}'`,
+  // «Eliminar habitación» desde el panel (lib/booking/habitaciones.ts).
+  `ALTER TABLE room_types ADD COLUMN IF NOT EXISTS retirada boolean NOT NULL DEFAULT false`,
 ];
 
 export async function seedRooms(): Promise<void> {

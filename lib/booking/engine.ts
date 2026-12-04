@@ -1603,12 +1603,19 @@ export async function convertQuoteToBooking(
  */
 export async function getRoomTypes(opts?: { includeHidden?: boolean }) {
   await ensureDb();
-  const rows = await db.select().from(roomTypes).orderBy(roomTypes.tarifaBase);
+  // Por precio y, entre iguales, por nombre: con cada cuarto como habitación
+  // independiente hay varias al mismo precio y el orden no debe bailar.
+  const rows = await db
+    .select()
+    .from(roomTypes)
+    .orderBy(roomTypes.tarifaBase, roomTypes.nombre);
   if (opts?.includeHidden) return rows;
 
   const activos = await db.select().from(rooms).where(eq(rooms.activa, true));
   const conInventario = new Set(activos.map((r) => r.roomTypeId));
-  return rows.filter((t) => !HIDDEN_SLUGS.has(t.slug) && conInventario.has(t.id));
+  return rows.filter(
+    (t) => !t.retirada && !HIDDEN_SLUGS.has(t.slug) && conInventario.has(t.id),
+  );
 }
 
 /**
@@ -1629,8 +1636,11 @@ export async function getRoomTypes(opts?: { includeHidden?: boolean }) {
  */
 export async function getRoomTypesPanel() {
   await ensureDb();
-  const rows = await db.select().from(roomTypes).orderBy(roomTypes.tarifaBase);
-  return rows.filter((t) => !HIDDEN_SLUGS.has(t.slug));
+  const rows = await db
+    .select()
+    .from(roomTypes)
+    .orderBy(roomTypes.tarifaBase, roomTypes.nombre);
+  return rows.filter((t) => !t.retirada && !HIDDEN_SLUGS.has(t.slug));
 }
 
 export async function getRoomTypeBySlug(slug: string) {

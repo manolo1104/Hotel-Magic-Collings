@@ -9,6 +9,8 @@ import { Reveal } from "@/components/motion/Reveal";
 import { WordsReveal } from "@/components/motion/WordsReveal";
 import { ClipReveal } from "@/components/motion/ClipReveal";
 import { Gallery, GalleryTile } from "@/components/gallery/Lightbox";
+import { getFotosSitio } from "@/lib/sitio/fotos";
+import { altDeFoto } from "@/lib/sitio/fotos-def";
 
 export const metadata: Metadata = {
   title: "Galería de fotos",
@@ -18,51 +20,39 @@ export const metadata: Metadata = {
 
 type From = "bottom" | "left" | "right" | "top";
 
-// Las 24 fotos reales del hotel (public/imagenes/), con ritmo de anchas.
-// CUADRÍCULA: en md:grid-cols-4 los spans suman 32 (24 fotos + 8 anchas) → 8
-// filas exactas, sin huecos. En móvil (2 columnas) solo 2 son anchas → 26
-// spans = 13 filas parejas. Si agregas o quitas fotos, rehaz esta cuenta.
-const tiles: {
-  src: string;
-  alt: string;
-  wide?: boolean;
-  wideMobile?: boolean;
-  from: From;
-}[] = [
-  // Exteriores y áreas comunes
-  { src: "/imagenes/fachada-jardin.jpg", alt: "Fachada y jardín del Hotel Magic Collinn", wide: true, wideMobile: true, from: "left" },
-  { src: "/imagenes/corredor-arcos-jardin.jpg", alt: "Corredor de arcos amarillos con plantas y vista al jardín", wide: true, from: "right" },
-  { src: "/imagenes/fachada-esquina.jpg", alt: "Fachada del hotel en la esquina de Francisco I. Madero, Axtla de Terrazas", from: "bottom" },
-  { src: "/imagenes/entrada-noche.jpg", alt: "Entrada del hotel iluminada de noche", wide: true, from: "left" },
-  { src: "/imagenes/porche-plantas.jpg", alt: "Pórtico del hotel lleno de plantas colgantes", from: "bottom" },
-  { src: "/imagenes/corredor-habitaciones.jpg", alt: "Corredor con acceso a las habitaciones y sillones de descanso", from: "bottom" },
-  { src: "/imagenes/patio-empedrado.jpg", alt: "Patio empedrado del hotel con setos recortados", wide: true, from: "right" },
-  { src: "/imagenes/fachada-calle.jpg", alt: "Entrada del Hotel Magic Collinn desde la calle", from: "bottom" },
-  // Habitación Junior King
-  { src: "/imagenes/king-2.jpg", alt: "Habitación Junior King con salita, pantalla y salida al balcón", wide: true, from: "left" },
-  { src: "/imagenes/king-1.jpg", alt: "Cama King Size con cabecera de ratán en la habitación Junior King", from: "bottom" },
-  { src: "/imagenes/king-3.jpg", alt: "Habitación Junior King con clóset y tocador", from: "bottom" },
-  // Habitación Matrimonial
-  { src: "/imagenes/matrimonial-1.jpg", alt: "Habitación Matrimonial con tocador y espejo", from: "bottom" },
-  { src: "/imagenes/matrimonial-2.jpg", alt: "Habitación Matrimonial con pantalla y salida al balcón", from: "bottom" },
-  { src: "/imagenes/matrimonial-3.jpg", alt: "Detalle de la habitación Matrimonial con clóset", from: "bottom" },
-  // Habitación Master Queen
-  { src: "/imagenes/doble-queen-2.jpg", alt: "Habitación Master Queen con dos camas Queen Size y tocador", wide: true, from: "right" },
-  { src: "/imagenes/doble-queen-1.jpg", alt: "Habitación Master Queen con dos camas y pantalla", from: "bottom" },
-  { src: "/imagenes/doble-queen-3.jpg", alt: "Habitación Master Queen con salita y salida al corredor", from: "bottom" },
-  { src: "/imagenes/doble-queen-4.jpg", alt: "Habitación Master Queen amplia con sofá", from: "bottom" },
-  { src: "/imagenes/doble-queen-5.jpg", alt: "Habitación Master Queen con dos camas y tocador", from: "bottom" },
-  { src: "/imagenes/doble-queen-7.jpg", alt: "Habitación Master Queen, vista general", from: "bottom" },
-  { src: "/imagenes/doble-queen-8.jpg", alt: "Habitación Master Queen con sala de estar", from: "bottom" },
-  // Departamento
-  { src: "/imagenes/depa-matrimonial-2.jpg", alt: "Recámara de la Suite con dos camas matrimoniales", wide: true, from: "left" },
-  { src: "/imagenes/depa-queen-1.jpg", alt: "Recámara de la Suite con cama Queen Size", wide: true, wideMobile: true, from: "right" },
-  { src: "/imagenes/patio-estacionamiento.jpg", alt: "Patio con estacionamiento techado del hotel", from: "bottom" },
+// ISR: las fotos las cambia Gersay en /admin/sitio (guardar revalida al instante).
+export const revalidate = 600;
+
+// Ritmo de anchas POR POSICIÓN, en ciclos de 12 fotos = 4 filas exactas de la
+// cuadrícula de 4 columnas (A A | n n n n | A n n | n n A). Con las 24 fotos de
+// siempre cierra parejo; si Gersay agrega o quita, solo la última fila puede
+// quedar incompleta.
+const RITMO: { wide: boolean; from: From }[] = [
+  { wide: true, from: "left" },
+  { wide: true, from: "right" },
+  { wide: false, from: "bottom" },
+  { wide: false, from: "bottom" },
+  { wide: false, from: "bottom" },
+  { wide: false, from: "bottom" },
+  { wide: true, from: "left" },
+  { wide: false, from: "bottom" },
+  { wide: false, from: "bottom" },
+  { wide: false, from: "bottom" },
+  { wide: false, from: "bottom" },
+  { wide: true, from: "right" },
 ];
 
-const photos = tiles.map((t) => ({ src: t.src, alt: t.alt }));
+export default async function GaleriaPage() {
+  const { galeria } = await getFotosSitio();
+  const tiles = galeria.map((src, i) => ({
+    src,
+    alt: altDeFoto(src),
+    ...RITMO[i % RITMO.length],
+    // En móvil (2 columnas) solo abre ancha la primera.
+    wideMobile: i === 0,
+  }));
+  const photos = tiles.map((t) => ({ src: t.src, alt: t.alt }));
 
-export default function GaleriaPage() {
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 pt-28 pb-20 sm:px-6">
       <JsonLd
@@ -88,7 +78,7 @@ export default function GaleriaPage() {
       </header>
 
       <Gallery photos={photos}>
-        <div className="mt-10 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="mt-10 grid grid-flow-dense grid-cols-2 gap-3 md:grid-cols-4">
           {tiles.map((t, i) => (
             <ClipReveal
               key={t.src}
