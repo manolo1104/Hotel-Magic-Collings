@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarPlus, Check, Loader2, Trash2 } from "lucide-react";
+import { CalendarPlus, Check, Download, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -102,19 +102,30 @@ export function LimpiezaClient({
               Las últimas limpiezas registradas: qué se hizo, quién y cuándo.
             </p>
           </div>
-          <select
-            aria-label="Ver la bitácora de una habitación"
-            value={filtro}
-            onChange={(e) => setFiltro(e.target.value)}
-            className="h-9 rounded-lg border border-input bg-transparent px-3 text-sm"
-          >
-            <option value="">Todas las habitaciones</option>
-            {cuartos.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.tipo} · {c.numero}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Ver la bitácora de una habitación"
+              value={filtro}
+              onChange={(e) => setFiltro(e.target.value)}
+              className="h-9 rounded-lg border border-input bg-transparent px-3 text-sm"
+            >
+              <option value="">Todas las habitaciones</option>
+              {cuartos.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.tipo} · {c.numero}
+                </option>
+              ))}
+            </select>
+            {historial.length > 0 && (
+              <a
+                href={`/api/admin/limpiezas/bitacora${filtro ? `?habitacion=${filtro}` : ""}`}
+                download
+                className="inline-flex h-9 items-center gap-2 rounded-lg border border-input px-3 text-sm font-medium transition-colors hover:bg-muted"
+              >
+                <Download className="size-4" aria-hidden /> Descargar (Excel)
+              </a>
+            )}
+          </div>
         </div>
         {historial.length === 0 ? (
           <p className="k-empty mt-4">Todavía no hay limpiezas registradas.</p>

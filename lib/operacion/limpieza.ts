@@ -16,14 +16,22 @@ function limpiar(texto: unknown, max: number): string {
   return typeof texto === "string" ? texto.replace(/\s+/g, " ").trim().slice(0, max) : "";
 }
 
-async function listar(estado: "pendiente" | "hecha", limite: number): Promise<LimpiezaPanel[]> {
+async function listar(
+  estado: "pendiente" | "hecha",
+  limite: number,
+  roomId?: string,
+): Promise<LimpiezaPanel[]> {
   await ensureDb();
   const filas = await db
     .select({ l: limpiezas, cuarto: rooms.numero, habitacion: roomTypes.nombre })
     .from(limpiezas)
     .leftJoin(rooms, eq(limpiezas.roomId, rooms.id))
     .leftJoin(roomTypes, eq(rooms.roomTypeId, roomTypes.id))
-    .where(eq(limpiezas.estado, estado))
+    .where(
+      roomId && UUID.test(roomId)
+        ? and(eq(limpiezas.estado, estado), eq(limpiezas.roomId, roomId))
+        : eq(limpiezas.estado, estado),
+    )
     .orderBy(
       ...(estado === "pendiente"
         ? [asc(limpiezas.fecha), asc(rooms.numero)]
@@ -46,8 +54,8 @@ async function listar(estado: "pendiente" | "hecha", limite: number): Promise<Li
 
 /** Lo que falta por limpiar, lo más urgente primero. */
 export const limpiezasPendientes = () => listar("pendiente", 200);
-/** Bitácora: las últimas limpiezas hechas. */
-export const bitacoraLimpiezas = (limite = 100) => listar("hecha", limite);
+/** Bitácora: las últimas limpiezas hechas (de todas o de una sola habitación). */
+export const bitacoraLimpiezas = (limite = 100, roomId?: string) => listar("hecha", limite, roomId);
 
 /**
  * Deja una limpieza pendiente por la salida de un huésped. Si el cuarto ya
